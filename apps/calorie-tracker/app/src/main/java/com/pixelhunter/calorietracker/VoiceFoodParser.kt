@@ -27,6 +27,27 @@ object VoicePortionSupport {
         if (unit in setOf("gram", "gr", "g")) return n to null
         if (unit in setOf("kilogram", "kg")) return n * 1000 to null
         val name = food.name.lowercase(Locale.forLanguageTag("tr-TR"))
+        val householdUnit = when (unit) {
+            "kahve kaşığı" -> FoodMeasureUnit.COFFEE_SPOON
+            "çay kaşığı" -> FoodMeasureUnit.TEA_SPOON
+            "tatlı kaşığı" -> FoodMeasureUnit.DESSERT_SPOON
+            "yemek kaşığı", "kaşık" -> FoodMeasureUnit.TABLE_SPOON
+            "çorba kaşığı" -> FoodMeasureUnit.SOUP_SPOON
+            "servis kaşığı" -> FoodMeasureUnit.SERVING_SPOON
+            "çay bardağı" -> FoodMeasureUnit.TEA_GLASS
+            "ajda çay bardağı" -> FoodMeasureUnit.AJDA_GLASS
+            "su bardağı", "bardak" -> FoodMeasureUnit.WATER_GLASS
+            "büyük bardak" -> FoodMeasureUnit.LARGE_GLASS
+            "kupa" -> FoodMeasureUnit.MUG
+            "fincan" -> FoodMeasureUnit.COFFEE_CUP
+            "kepçe" -> FoodMeasureUnit.LADLE
+            "kase" -> FoodMeasureUnit.BOWL
+            else -> null
+        }
+        if (householdUnit != null) {
+            val weight = FoodPortionCalculator.grams(food, householdUnit, n) ?: return null
+            return weight to "$n $unit ≈ ${"%.1f".format(Locale.forLanguageTag("tr-TR"), weight)} g (tahmini)"
+        }
         val each = when {
             unit in setOf("tabak", "porsiyon") && ("pilav" in name || "makarna" in name) -> 200.0
             unit == "kase" && "pilav" in name -> 180.0
@@ -91,16 +112,31 @@ fun parseVoiceFoods(transcript: String): List<ParsedVoiceFood> {
         .map { it.trim() }
         .filter { it.isNotBlank() }
 
+    val foodNames = TurkishFoodCatalog.foods
+        .sortedByDescending { it.name.length }
+    val ignored = setOf("bir", "bu", "ve", "ile")
     return segments.mapNotNull { segment ->
-        val alias = voiceAliases.keys
-            .filter { segment.contains(it) }
-            .maxByOrNull { it.length }
-            ?: return@mapNotNull null
-        val targetName = voiceAliases.getValue(alias)
-        val food = TurkishFoodCatalog.foods.firstOrNull { it.name == targetName } ?: return@mapNotNull null
-        val number = Regex("(\\d+(?:[.,]\\d+)?)").find(segment)?.groupValues?.getOrNull(1)
+        val segmentNormalized = FoodCatalogSearch.normalize(segment)
+        val preferred = foodNames.firstOrNull { food ->
+            val name = FoodCatalogSearch.normalize(food.name)
+            name.length >= 4 && name !in ignored &&
+                Regex("(^|\\\\s)" + Regex.escape(name) + "(?=\\\\s|$)").containsMatchIn(segmentNormalized)
+        }
+        val alias = voiceAliases.keys.filter { segment.contains(it) }.maxByOrNull { it.length }
+        val fallback = alias?.let { key ->
+            val targetName = voiceAliases.getValue(key)
+            TurkishFoodCatalog.foods.firstOrNull { it.name == targetName }
+        }
+        val food = preferred ?: fallback ?: return@mapNotNull null
+        val numeric = Regex("(\\\\d+(?:[.,]\\\\d+)?)").find(segment)?.groupValues?.getOrNull(1)
             ?.replace(',', '.')?.toDoubleOrNull()
-        val unit = Regex("\\b(gram|gr|g|kilogram|kg|adet|tane|tabak|kase|su bardağı|çay bardağı|bardak|yemek kaşığı|çay kaşığı|kaşık|dilim|porsiyon)\\b").find(segment)?.value
+        val number = numeric ?: listOf(
+            "bir buçuk" to 1.5, "yarım" to 0.5, "bir" to 1.0,
+            "iki" to 2.0, "üç" to 3.0, "dört" to 4.0, "beş" to 5.0,
+            "altı" to 6.0, "yedi" to 7.0, "sekiz" to 8.0,
+            "dokuz" to 9.0, "on" to 10.0
+        ).firstOrNull { (word, _) -> Regex("(^|\\\\s)" + Regex.escape(word) + "(?=\\\\s)").containsMatchIn(segment) }?.second
+        val unit = Regex("\\b(ajda çay bardağı|büyük bardak|su bardağı|çay bardağı|kahve kaşığı|tatlı kaşığı|yemek kaşığı|çorba kaşığı|servis kaşığı|çay kaşığı|kilogram|porsiyon|bardak|fincan|kepçe|kaşık|tabak|kase|dilim|adet|tane|gram|gr|kg|g|kupa)\\b").find(segment)?.value
         val converted = VoicePortionSupport.grams(food, unit, number)
         val grams = when {
             converted != null -> converted.first
