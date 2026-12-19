@@ -71,9 +71,21 @@ async function analyze(req: Request) {
 
   if (!aiResponse.ok) {
     const requestId = aiResponse.headers.get("x-request-id") ?? "none";
-    const kind = aiResponse.status === 401 || aiResponse.status === 403 ? "openai_auth_failed" : aiResponse.status === 429 ? "openai_rate_limited" : aiResponse.status === 400 ? "openai_bad_request" : aiResponse.status >= 500 ? "openai_unavailable" : "ai_request_failed";
-    console.error("OpenAI request failed", { status: aiResponse.status, requestId, kind });
-    return new Response(JSON.stringify({ error: kind }), { status: aiResponse.status === 429 ? 429 : 502, headers: jsonHeaders });
+    // HTTP 429 also means insufficient API credits. Distinguish that from a
+    // temporary rate limit; never log raw error bodies or secret credentials.
+    const providerError = await aiResponse.json().catch(() => ({}));
+    const providerCode = typeof providerError?.error?.code === "string" ? providerError.error.code : "";
+    const kind = providerCode === "insufficient_quota" || providerCode === "billing_hard_limit_reached"
+      ? "openai_insufficient_quota"
+      : aiResponse.status === 401 || aiResponse.status === 403 ? "openai_auth_failed"
+      : aiResponse.status === 429 ? "openai_rate_limited"
+      : aiResponse.status === 400 ? "openai_bad_request"
+      : aiResponse.status >= 500 ? "openai_unavailable" : "ai_request_failed";
+    console.error("OpenAI request failed", { status: aiResponse.status, requestId, kind, providerCode });
+    return new Response(JSON.stringify({ error: kind }), {
+      status: kind === "openai_insufficient_quota" ? 503 : aiResponse.status === 429 ? 429 : 502,
+      headers: jsonHeaders,
+    });
   }
 
   const raw = await aiResponse.json();
