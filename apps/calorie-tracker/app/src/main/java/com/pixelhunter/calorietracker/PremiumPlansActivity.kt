@@ -108,7 +108,7 @@ private val planFeatures = listOf(
     PlanFeature("Temel geçmiş kayıtları", "✓", "✓"),
     PlanFeature("Gelişmiş beslenme istatistikleri", "—", "✓"),
     PlanFeature("Fotoğrafla AI analiz", "5 / ay", "100 / ay"),
-    PlanFeature("Sesle çoklu yemek ekleme", "—", "✓"),
+    PlanFeature("Sesle çoklu yemek ekleme", "✓", "✓"),
     PlanFeature("Gelişmiş kilo grafikleri", "—", "✓"),
     PlanFeature("Haftalık ve aylık analizler", "—", "✓"),
     PlanFeature("Akıllı kalori hedefi önerileri", "—", "✓")
