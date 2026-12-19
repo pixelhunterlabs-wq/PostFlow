@@ -15,11 +15,22 @@ data class ParsedVoiceFood(
 )
 
 fun scaleVoiceFood(item: ParsedVoiceFood, grams: Double): ParsedVoiceFood {
-    require(grams > 0)
-    val ratio = grams / item.grams
-    return item.copy(grams = grams, calories = item.calories * ratio, protein = item.protein * ratio, carbs = item.carbs * ratio, fat = item.fat * ratio)
+    require(grams.isFinite() && grams > 0.0 && grams <= 10_000.0) { "Geçersiz gram miktarı" }
+    // Recalculate directly from the catalog's per-100g numbers. Repeated edits
+    // must never divide by a previous, possibly zero or invalid, user value.
+    val ratio = grams / 100.0
+    return item.copy(
+        grams = grams,
+        calories = item.food.calories100g * ratio,
+        protein = item.food.protein100g * ratio,
+        carbs = item.food.carbs100g * ratio,
+        fat = item.food.fat100g * ratio
+    )
 }
-fun isValidVoiceFood(item: ParsedVoiceFood) = item.food.name.isNotBlank() && item.grams > 0 && item.calories >= 0 && item.protein >= 0 && item.carbs >= 0 && item.fat >= 0
+fun isValidVoiceFood(item: ParsedVoiceFood): Boolean =
+    item.food.name.isNotBlank() &&
+        item.grams.isFinite() && item.grams > 0 && item.grams <= 10_000 &&
+        listOf(item.calories, item.protein, item.carbs, item.fat).all { it.isFinite() && it >= 0 && it <= 100_000 }
 
 object VoicePortionSupport {
     fun grams(food: CatalogFood, unit: String?, amount: Double?): Pair<Double, String?>? {
@@ -113,7 +124,13 @@ fun parseVoiceFoods(transcript: String): List<ParsedVoiceFood> {
     val normalized = transcript.lowercase(Locale.forLanguageTag("tr-TR"))
         .replace(" gramlık ", " gram ")
         .replace(" gr ", " gram ")
-    val segments = normalized.split(Regex("\\s*(?:(?<!\\d),(?!\\d)|;|\\bve\\b|\\bile\\b|\\bsonra\\b)\\s*"))
+    // Android speech often omits punctuation: "150 gram tavuk 2 yemek kaşığı pilav".
+    // Split before the next measured quantity, but not inside numbers like 47,5.
+    val separated = normalized.replace(
+        Regex("(?<=[a-zA-ZçğıöşüÇĞİÖŞÜ])\\s+(?=\\d+(?:[.,]\\d+)?\\s+(?:gram|gr|g|kg|kilogram|yemek kaşığı|tatlı kaşığı|çay kaşığı|kaşık|su bardağı|çay bardağı|bardak|adet|tane|tabak|kase|dilim|porsiyon)\\b)"),
+        ", "
+    )
+    val segments = separated.split(Regex("\\s*(?:(?<!\\d),(?!\\d)|;|\\bve\\b|\\bile\\b|\\bsonra\\b)\\s*"))
         .map { it.trim() }
         .filter { it.isNotBlank() }
 
