@@ -223,6 +223,7 @@ private fun CanonicalTrackerApp(vm: TrackerViewModel = viewModel()) {
     var page by remember { mutableStateOf(CanonicalPage.ROOT) }
     var selectedEntry by remember { mutableStateOf<CalorieEntry?>(null) }
     var selectedCatalog by remember { mutableStateOf<CatalogFood?>(null) }
+    var preferredMeal by remember { mutableStateOf("Öğün") }
     var editEntry by remember { mutableStateOf<CalorieEntry?>(null) }
     var deleteEntry by remember { mutableStateOf<CalorieEntry?>(null) }
     var deleteWeight by remember { mutableStateOf<WeightEntry?>(null) }
@@ -316,7 +317,8 @@ private fun CanonicalTrackerApp(vm: TrackerViewModel = viewModel()) {
                         CanonicalPage.ROOT -> when (tab) {
                             CanonicalTab.HOME -> CanonicalHomeScreen(
                                 state = state,
-                                onFood = { page = CanonicalPage.FOOD_ADD },
+                                onFood = { preferredMeal = "Öğün"; page = CanonicalPage.FOOD_ADD },
+                                onMealFood = { meal -> preferredMeal = meal; page = CanonicalPage.FOOD_ADD },
                                 onBarcode = { page = CanonicalPage.BARCODE },
                                 onPhoto = ::openPhoto,
                                 onVoice = ::openVoice,
@@ -363,7 +365,7 @@ private fun CanonicalTrackerApp(vm: TrackerViewModel = viewModel()) {
                             onVoice = ::openVoice,
                             onManual = { showManualFood = true },
                             onRepeat = vm::addRecentFood,
-                            onAddSavedMeal = { meal -> vm.addSavedMealToDiary(meal.id, "Öğün") }
+                            onAddSavedMeal = { meal -> vm.addSavedMealToDiary(meal.id, preferredMeal) }
                         )
                         CanonicalPage.BARCODE -> CanonicalBarcodeScreen(
                             state = state,
@@ -402,6 +404,7 @@ private fun CanonicalTrackerApp(vm: TrackerViewModel = viewModel()) {
     selectedCatalog?.let { food ->
         CanonicalCatalogAmountDialog(
             food = food,
+            initialMeal = preferredMeal,
             onDismiss = { selectedCatalog = null },
             onSave = { meal, grams ->
                 val ratio = grams / 100.0
@@ -417,7 +420,7 @@ private fun CanonicalTrackerApp(vm: TrackerViewModel = viewModel()) {
             }
         )
     }
-    if (showManualFood) CanonicalManualFoodDialog({ showManualFood = false }) { name, meal, grams, calories, protein, carbs, fat ->
+    if (showManualFood) CanonicalManualFoodDialog(initialMeal = preferredMeal, onDismiss = { showManualFood = false }) { name, meal, grams, calories, protein, carbs, fat ->
         vm.addFood(name, meal, grams, calories, protein, carbs, fat)
         showManualFood = false
     }
@@ -617,6 +620,7 @@ private fun CanonicalOnboardingScreen(email: String, onComplete: (Int, Double) -
 private fun CanonicalHomeScreen(
     state: TrackerUiState,
     onFood: () -> Unit,
+    onMealFood: (String) -> Unit,
     onBarcode: () -> Unit,
     onPhoto: () -> Unit,
     onVoice: () -> Unit,
@@ -634,24 +638,24 @@ private fun CanonicalHomeScreen(
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp, 18.dp, 16.dp, 30.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
             Column {
                 Text("Merhaba 👋", color = KaloriMuted, style = MaterialTheme.typography.bodyMedium)
-                Text("Bugün Harika Gidiyorsun", color = KaloriText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+                Text("Bugün nasıl gidiyor?", color = KaloriText, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
                 Text("$userName  •  ${canonicalToday()}", color = KaloriMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item {
             CanonicalNeonCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(154.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(110.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
                             progress = { (state.caloriesToday / goal).toFloat().coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxSize(),
-                            strokeWidth = 13.dp,
+                            strokeWidth = 10.dp,
                             color = KaloriGreen,
                             trackColor = Color(0xFF164331)
                         )
@@ -661,11 +665,11 @@ private fun CanonicalHomeScreen(
                             Text("/ ${canonicalNumber(goal)} kcal", color = KaloriMuted, style = MaterialTheme.typography.labelMedium)
                         }
                     }
-                    Spacer(Modifier.width(18.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Kalan", color = KaloriMuted)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("Kalan kalori", color = KaloriMuted)
                         Text(canonicalNumber(remaining), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = KaloriText)
-                        Text("kcal", color = KaloriMuted)
+                        Text("kcal • hedef ${canonicalNumber(goal)}", color = KaloriMuted)
                         TextButton(onClick = onGoal, contentPadding = PaddingValues(0.dp)) { Text("Hedefi düzenle", color = KaloriGreen) }
                     }
                 }
@@ -673,18 +677,9 @@ private fun CanonicalHomeScreen(
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CanonicalMacroTile("Protein", state.proteinToday.toInt(), proteinGoal, KaloriGreen, Modifier.weight(1f))
-                CanonicalMacroTile("Karbonhidrat", state.carbsToday.toInt(), carbsGoal, KaloriBlue, Modifier.weight(1f))
-                CanonicalMacroTile("Yağ", state.fatToday.toInt(), fatGoal, KaloriYellow, Modifier.weight(1f))
-            }
-        }
-        item {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF0B2A20), border = BorderStroke(1.dp, Color(0xFF154D39))) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Eco, null, tint = KaloriGreen)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Küçük adımlar büyük sonuçlar getirir.", color = Color(0xFFD7E6DF), style = MaterialTheme.typography.bodyMedium)
-                }
+                CanonicalCompactMacro("Protein", state.proteinToday.toInt(), proteinGoal, KaloriGreen, Modifier.weight(1f))
+                CanonicalCompactMacro("Karb.", state.carbsToday.toInt(), carbsGoal, KaloriBlue, Modifier.weight(1f))
+                CanonicalCompactMacro("Yağ", state.fatToday.toInt(), fatGoal, KaloriYellow, Modifier.weight(1f))
             }
         }
         item {
@@ -701,9 +696,9 @@ private fun CanonicalHomeScreen(
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CanonicalQuickButton("Fotoğraf", Icons.Filled.CameraAlt, onPhoto, Modifier.weight(1f))
+                CanonicalQuickButton("AI Fotoğraf", Icons.Filled.CameraAlt, onPhoto, Modifier.weight(1f))
                 CanonicalQuickButton("Barkod", Icons.Filled.QrCodeScanner, onBarcode, Modifier.weight(1f))
-                CanonicalQuickButton("Ses", Icons.Filled.Mic, onVoice, Modifier.weight(1f))
+                CanonicalQuickButton("Sesle Ekle", Icons.Filled.Mic, onVoice, Modifier.weight(1f))
             }
         }
         item {
@@ -728,12 +723,47 @@ private fun CanonicalHomeScreen(
                 }
             }
         }
-        if (state.todayEntries.isNotEmpty()) {
-            item { CanonicalSectionHeader("Bugünkü Öğünler") }
-            items(state.todayEntries.take(5), key = { "home-${it.id}" }) { entry ->
+        item { CanonicalSectionHeader("Bugünkü Öğünler") }
+        item {
+            CanonicalNeonCard {
+                listOf("Kahvaltı" to "🍳", "Öğle" to "🥗", "Akşam" to "🍗", "Atıştırmalık" to "🍎").forEachIndexed { index, meal ->
+                    val entries = state.todayEntries.filter { canonicalNormalizeMeal(it.mealType) == meal.first }
+                    Row(Modifier.fillMaxWidth().heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(meal.second, style = MaterialTheme.typography.titleLarge)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(meal.first, fontWeight = FontWeight.SemiBold)
+                            Text("${entries.size} kayıt • ${canonicalNumber(entries.sumOf { it.calories }.toInt())} kcal", color = KaloriMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        IconButton(onClick = { onMealFood(meal.first) }) { Icon(Icons.Filled.AddCircle, "Öğüne yiyecek ekle", tint = KaloriGreen) }
+                    }
+                    if (index < 3) HorizontalDivider(color = KaloriBorder)
+                }
+            }
+        }
+        val otherEntries = state.todayEntries.filter { entry ->
+            listOf("Kahvaltı", "Öğle", "Akşam", "Atıştırmalık").none { it == canonicalNormalizeMeal(entry.mealType) }
+        }
+        if (otherEntries.isNotEmpty()) {
+            item { CanonicalSectionHeader("Diğer Kayıtlar") }
+            items(otherEntries.take(5), key = { "home-${it.id}" }) { entry ->
                 CanonicalDiaryRow(entry = entry, onClick = { onEntry(entry) })
             }
         }
+    }
+}
+
+@Composable
+private fun CanonicalCompactMacro(label: String, current: Int, goal: Int, color: Color, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(label, color = color, style = MaterialTheme.typography.labelMedium)
+        Text("$current / $goal g", color = KaloriText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        LinearProgressIndicator(
+            progress = { (current.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(5.dp),
+            color = color,
+            trackColor = Color(0xFF25332F)
+        )
     }
 }
 
@@ -1505,12 +1535,12 @@ private fun CanonicalEmptyCard(title: String, subtitle: String, onAction: () -> 
 }
 
 @Composable
-private fun CanonicalCatalogAmountDialog(food: CatalogFood, onDismiss: () -> Unit, onSave: (String, Double) -> Unit) {
+private fun CanonicalCatalogAmountDialog(food: CatalogFood, initialMeal: String, onDismiss: () -> Unit, onSave: (String, Double) -> Unit) {
     var quantity by remember(food.name) { mutableStateOf("100") }
     var unit by remember(food.name) { mutableStateOf(FoodMeasureUnit.GRAM) }
     var spoonFill by remember(food.name) { mutableStateOf(SpoonFill.LEVEL) }
     var correctedGrams by remember(food.name) { mutableStateOf("") }
-    var meal by remember(food.name) { mutableStateOf("Öğün") }
+    var meal by remember(food.name, initialMeal) { mutableStateOf(initialMeal) }
 
     fun chooseUnit(next: FoodMeasureUnit) {
         if (next != unit) {
@@ -1618,9 +1648,9 @@ private fun CanonicalCatalogAmountDialog(food: CatalogFood, onDismiss: () -> Uni
 }
 
 @Composable
-private fun CanonicalManualFoodDialog(onDismiss: () -> Unit, onSave: (String, String, Double, Double, Double, Double, Double) -> Unit) {
+private fun CanonicalManualFoodDialog(initialMeal: String, onDismiss: () -> Unit, onSave: (String, String, Double, Double, Double, Double, Double) -> Unit) {
     var name by remember { mutableStateOf("") }
-    var meal by remember { mutableStateOf("Öğün") }
+    var meal by remember(initialMeal) { mutableStateOf(initialMeal) }
     var grams by remember { mutableStateOf("") }
     var calories by remember { mutableStateOf("") }
     var protein by remember { mutableStateOf("") }
