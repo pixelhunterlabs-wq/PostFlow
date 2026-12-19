@@ -10,7 +10,7 @@ Deno.serve(async (req: Request) => {
     const { data: usage, error } = await admin.from("calorie_ai_monthly_usage").select("photo_analyses").eq("user_id", user.id).eq("month_start", month).maybeSingle();
     if (error) throw error;
     if (body.feature && !["voice", "reports", "weight_chart", "smart_goal"].includes(body.feature)) throw Error("invalid_request");
-    if (body.feature && !access.premium) throw Error("premium_required");
+    if (body.feature && body.feature !== "voice" && !access.premium) throw Error("premium_required");
     return json({ ...access, photoUsed: usage?.photo_analyses || 0, photoLimit: photoLimit(access.premium), month });
   } catch (e) { return errorResponse(e); }
 });
