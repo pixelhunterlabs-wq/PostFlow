@@ -201,7 +201,7 @@ object TurkishFoodCatalog {
         CatalogFood("Bitter çikolata", 600.0, 8.0, 46.0, 43.0, "Atıştırmalıklar", isEstimate = true),
         CatalogFood("Sütlü çikolata", 535.0, 8.0, 59.0, 30.0, "Atıştırmalıklar", isEstimate = true),
         CatalogFood("Protein bar", 360.0, 30.0, 35.0, 12.0, "Atıştırmalıklar", isEstimate = true)
-    )
+    ) + ExpandedTurkishFoods.foods
 }
 
 class LocalWellnessStore(context: Context) {
