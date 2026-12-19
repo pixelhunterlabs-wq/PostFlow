@@ -108,7 +108,7 @@ fun parseVoiceFoods(transcript: String): List<ParsedVoiceFood> {
     val normalized = transcript.lowercase(Locale.forLanguageTag("tr-TR"))
         .replace(" gramlık ", " gram ")
         .replace(" gr ", " gram ")
-    val segments = normalized.split(Regex("\\s*(?:,|;|\\bve\\b|\\bile\\b|\\bsonra\\b)\\s*"))
+    val segments = normalized.split(Regex("\\s*(?:(?<!\\d),(?!\\d)|;|\\bve\\b|\\bile\\b|\\bsonra\\b)\\s*"))
         .map { it.trim() }
         .filter { it.isNotBlank() }
 
