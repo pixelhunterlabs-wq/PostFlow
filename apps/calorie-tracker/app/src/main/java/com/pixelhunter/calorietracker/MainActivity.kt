@@ -440,6 +440,49 @@ class TrackerViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Save all recognized foods in one database request. Do not tell the user a
+     * record was saved before PostgREST confirms it; retain the list on failure.
+     */
+    fun addVoiceFoods(items: List<ParsedVoiceFood>, meal: String, onResult: (Boolean, String) -> Unit) {
+        if (items.isEmpty() || items.any { !isValidVoiceFood(it) }) {
+            onResult(false, "Besin miktarları geçersiz. Gram ve kaloriyi kontrol et.")
+            return
+        }
+        val client = supabase
+        if (client == null) {
+            onResult(false, "Sunucu bağlantısı kurulamadı.")
+            return
+        }
+        viewModelScope.launch {
+            val user = client.auth.currentUserOrNull()
+            if (user == null) {
+                onResult(false, "Oturum bulunamadı. Tekrar giriş yap.")
+                return@launch
+            }
+            runCatching {
+                client.from("calorie_food_entries").insert(items.map { item ->
+                    CalorieEntry(
+                        userId = user.id,
+                        foodName = item.food.name.trim(),
+                        mealType = meal.trim().ifBlank { "Öğün" },
+                        grams = item.grams,
+                        calories = item.calories,
+                        proteinG = item.protein,
+                        carbsG = item.carbs,
+                        fatG = item.fat,
+                        source = "voice"
+                    )
+                })
+            }.onSuccess {
+                runCatching { loadAll() }
+                onResult(true, "${items.size} yiyecek günlüğe kaydedildi.")
+            }.onFailure { error ->
+                onResult(false, "Yiyecekler kaydedilemedi. Bağlantıyı ve miktarları kontrol et.")
+            }
+        }
+    }
+
     fun updateFood(entry: CalorieEntry, name: String, meal: String, grams: Double, calories: Double, protein: Double, carbs: Double, fat: Double) {
         val client = supabase ?: return
         viewModelScope.launch {
