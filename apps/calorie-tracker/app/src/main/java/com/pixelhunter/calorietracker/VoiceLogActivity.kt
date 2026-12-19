@@ -32,7 +32,7 @@ class VoiceLogActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { KaloriDarkTheme { PremiumGate("voice") { VoiceLogScreen() } } }
+        setContent { KaloriDarkTheme { VoiceLogScreen() } }
     }
 }
 
@@ -47,7 +47,9 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
-        if (text.isNotBlank()) {
+        if (text.isBlank()) {
+            status = "Ses algılanamadı veya işlem iptal edildi. Tekrar deneyebilirsin."
+        } else {
             transcript = text
             parsed = parseVoiceFoods(text)
             status = if (parsed.isEmpty()) "Tanıdığım bir yiyecek bulunamadı; daha kısa ve gram belirterek tekrar dene" else "${parsed.size} yiyecek bulundu"
@@ -59,13 +61,18 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
             status = "Bu cihazda konuşma tanıma hizmeti kullanılamıyor"
             return
         }
-        speechLauncher.launch(
-            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.forLanguageTag("tr-TR").toLanguageTag())
-                putExtra(RecognizerIntent.EXTRA_PROMPT, "Örn: 150 gram tavuk ve 200 gram pilav")
-            }
-        )
+        runCatching {
+            speechLauncher.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.forLanguageTag("tr-TR").toLanguageTag())
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Örn: 2 yemek kaşığı pilav ve 1 bardak ayran")
+                }
+            )
+        }.onFailure {
+            status = "Konuşma tanıma açılamadı. Google ses tanıma hizmetini kontrol et."
+        }
     }
 
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -91,7 +98,7 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
                     Column(Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Filled.Mic, null, tint = KaloriGreen, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(10.dp))
-                        Text("“150 gram tavuk, 200 gram pilav ve 1 bardak ayran”", color = KaloriMuted)
+                        Text("“150 gram tavuk, 2 yemek kaşığı pilav ve 1 bardak ayran”", color = KaloriMuted)
                         Spacer(Modifier.height(14.dp))
                         Button(onClick = {
                             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) startListening()
