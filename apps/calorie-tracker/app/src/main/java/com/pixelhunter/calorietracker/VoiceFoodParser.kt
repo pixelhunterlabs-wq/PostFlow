@@ -27,6 +27,11 @@ object VoicePortionSupport {
         if (unit in setOf("gram", "gr", "g")) return n to null
         if (unit in setOf("kilogram", "kg")) return n * 1000 to null
         val name = food.name.lowercase(Locale.forLanguageTag("tr-TR"))
+        // Turkish household convention: a glass of ayran/süt is about 200 g.
+        // Preserve existing voice portions for these common drinks.
+        if (unit in setOf("bardak", "su bardağı") && (name == "ayran" || name.startsWith("süt"))) {
+            return n * 200.0 to "$n $unit ≈ ${(n * 200).toInt()} g"
+        }
         val householdUnit = when (unit) {
             "kahve kaşığı" -> FoodMeasureUnit.COFFEE_SPOON
             "çay kaşığı" -> FoodMeasureUnit.TEA_SPOON
