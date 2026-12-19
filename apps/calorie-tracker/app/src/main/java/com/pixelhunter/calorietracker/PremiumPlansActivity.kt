@@ -104,11 +104,12 @@ private val planFeatures = listOf(
     PlanFeature("Kalori ve makro takibi", "✓", "✓"),
     PlanFeature("Manuel yemek ekleme", "✓", "✓"),
     PlanFeature("Su ve kilo takibi", "✓", "✓"),
-    PlanFeature("Barkod okutma", "✓", "✓"),
+    PlanFeature("Barkod okutma", "—", "Sınırsız"),
     PlanFeature("Temel geçmiş kayıtları", "✓", "✓"),
+    PlanFeature("Reklamsız kullanım", "—", "✓"),
     PlanFeature("Gelişmiş beslenme istatistikleri", "—", "✓"),
     PlanFeature("Fotoğrafla AI analiz", "5 / ay", "100 / ay"),
-    PlanFeature("Sesle çoklu yemek ekleme", "✓", "✓"),
+    PlanFeature("Sesle çoklu yemek ekleme", "—", "Sınırsız"),
     PlanFeature("Gelişmiş kilo grafikleri", "—", "✓"),
     PlanFeature("Haftalık ve aylık analizler", "—", "✓"),
     PlanFeature("Akıllı kalori hedefi önerileri", "—", "✓")
@@ -132,7 +133,7 @@ private fun PremiumPlansScreen(
         item {
             Text("Sana uygun planı seç", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = KaloriText)
             Spacer(Modifier.height(6.dp))
-            Text("Ücretsiz ve Premium özellikleri karşılaştır.", color = KaloriMuted)
+            Text("Hedef paket içeriği • Ödemeler ve reklam entegrasyonu henüz aktif değil.", color = KaloriMuted)
             Spacer(Modifier.height(12.dp))
             Text(membership, color = KaloriGreen, fontWeight = FontWeight.Bold)
             Text(quota, color = KaloriMuted, style = MaterialTheme.typography.bodySmall)
@@ -199,7 +200,7 @@ private fun PremiumPlansScreen(
                 }
                 message?.let { Text(it, color = KaloriGreen, style = MaterialTheme.typography.bodySmall) }
                 if (!PremiumBillingConfig.SALES_ENABLED) {
-                    Text("Abonelikler hazırlık aşamasında. Satın alma butonları ödeme doğrulaması tamamlanana kadar kapalıdır.", color = KaloriMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("Paket karşılaştırması yayın için planlanan ayrımı gösterir. Abonelik satın alma henüz açık değil; test aşamasında ses ve barkod kullanılabilir. Reklam gösterimi de henüz eklenmedi. Premium kilitleri yalnızca Google Play ödeme doğrulaması tamamlandığında etkinleşecek.", color = KaloriMuted, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("Geçerli fiyat Google Play'den alınır. Abonelikler otomatik yenilenir; Google Play üzerinden iptal edilebilir.", color = KaloriMuted, style = MaterialTheme.typography.bodySmall)
             }
