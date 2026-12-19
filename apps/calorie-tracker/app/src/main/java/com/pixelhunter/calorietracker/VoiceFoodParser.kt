@@ -120,7 +120,7 @@ fun parseVoiceFoods(transcript: String): List<ParsedVoiceFood> {
         val preferred = foodNames.firstOrNull { food ->
             val name = FoodCatalogSearch.normalize(food.name)
             name.length >= 4 && name !in ignored &&
-                Regex("(^|\\\\s)" + Regex.escape(name) + "(?=\\\\s|$)").containsMatchIn(segmentNormalized)
+                Regex("(^|\\s)" + Regex.escape(name) + "(?=\\s|$)").containsMatchIn(segmentNormalized)
         }
         val alias = voiceAliases.keys.filter { segment.contains(it) }.maxByOrNull { it.length }
         val fallback = alias?.let { key ->
@@ -128,14 +128,14 @@ fun parseVoiceFoods(transcript: String): List<ParsedVoiceFood> {
             TurkishFoodCatalog.foods.firstOrNull { it.name == targetName }
         }
         val food = preferred ?: fallback ?: return@mapNotNull null
-        val numeric = Regex("(\\\\d+(?:[.,]\\\\d+)?)").find(segment)?.groupValues?.getOrNull(1)
+        val numeric = Regex("(\\d+(?:[.,]\\d+)?)").find(segment)?.groupValues?.getOrNull(1)
             ?.replace(',', '.')?.toDoubleOrNull()
         val number = numeric ?: listOf(
             "bir buçuk" to 1.5, "yarım" to 0.5, "bir" to 1.0,
             "iki" to 2.0, "üç" to 3.0, "dört" to 4.0, "beş" to 5.0,
             "altı" to 6.0, "yedi" to 7.0, "sekiz" to 8.0,
             "dokuz" to 9.0, "on" to 10.0
-        ).firstOrNull { (word, _) -> Regex("(^|\\\\s)" + Regex.escape(word) + "(?=\\\\s)").containsMatchIn(segment) }?.second
+        ).firstOrNull { (word, _) -> Regex("(^|\\s)" + Regex.escape(word) + "(?=\\s)").containsMatchIn(segment) }?.second
         val unit = Regex("\\b(ajda çay bardağı|büyük bardak|su bardağı|çay bardağı|kahve kaşığı|tatlı kaşığı|yemek kaşığı|çorba kaşığı|servis kaşığı|çay kaşığı|kilogram|porsiyon|bardak|fincan|kepçe|kaşık|tabak|kase|dilim|adet|tane|gram|gr|kg|g|kupa)\\b").find(segment)?.value
         val converted = VoicePortionSupport.grams(food, unit, number)
         val grams = when {
