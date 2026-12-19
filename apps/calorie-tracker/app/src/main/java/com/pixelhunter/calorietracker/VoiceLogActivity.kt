@@ -44,6 +44,7 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
     var editing by remember { mutableStateOf<ParsedVoiceFood?>(null) }
     var mealType by remember { mutableStateOf("Öğün") }
     var status by remember { mutableStateOf("Mikrofona dokun ve yediğini söyle") }
+    var saving by remember { mutableStateOf(false) }
 
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val text = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
@@ -166,21 +167,23 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
                 item {
                     Button(
                         onClick = {
-                            parsed.forEach { item ->
-                                vm.addFood(
-                                    item.food.name,
-                                    mealType,
-                                    item.grams,
-                                    item.calories, item.protein, item.carbs, item.fat,
-                                    "voice"
-                                )
+                            if (saving) return@Button
+                            val foods = parsed.toList()
+                            if (foods.any { !isValidVoiceFood(it) }) {
+                                status = "Geçersiz porsiyon veya kalori var. Yiyecekleri düzelt."
+                            } else {
+                                saving = true
+                                vm.addVoiceFoods(foods, mealType) { success, message ->
+                                    status = message
+                                    saving = false
+                                    if (success) parsed = emptyList()
+                                }
                             }
-                            status = "${parsed.size} kayıt gönderildi. Sonucu Günlük ekranından kontrol et."
-                            parsed = emptyList()
                         },
+                        enabled = !saving && parsed.isNotEmpty() && parsed.all(::isValidVoiceFood),
                         modifier = Modifier.fillMaxWidth().height(52.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = KaloriGreen, contentColor = Color.Black)
-                    ) { Text("Tümünü günlüğe ekle", fontWeight = FontWeight.Bold) }
+                    ) { Text(if (saving) "Kaydediliyor..." else "Tümünü günlüğe ekle", fontWeight = FontWeight.Bold) }
                 }
             }
         }
@@ -191,10 +194,12 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
 @Composable
 private fun VoiceFoodEditDialog(item: ParsedVoiceFood, onDismiss: () -> Unit, onSave: (ParsedVoiceFood) -> Unit, onRemove: () -> Unit) {
     var value by remember(item) { mutableStateOf(item) }
-    fun updateNumber(text: String, change: (Double) -> ParsedVoiceFood) { text.toDoubleOrNull()?.let { value = change(it) } }
+    fun updateNumber(text: String, change: (Double) -> ParsedVoiceFood) {
+        text.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0 && it <= 10_000 }?.let { value = change(it) }
+    }
     AlertDialog(onDismissRequest = onDismiss, containerColor = KaloriDialog, title = { Text("Ses sonucunu düzenle", color = KaloriText) }, text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         OutlinedTextField(value.food.name, { name -> value = value.copy(food = value.food.copy(name = name)) }, label = { Text("Yemek adı") })
-        OutlinedTextField(value.grams.toString(), { updateNumber(it) { grams -> if (grams > 0) scaleVoiceFood(value, grams) else value.copy(grams = grams) } }, label = { Text("Gram") })
+        OutlinedTextField(value.grams.toString(), { updateNumber(it) { grams -> if (grams > 0) scaleVoiceFood(value, grams) else value.copy(grams = 0.0, calories = 0.0, protein = 0.0, carbs = 0.0, fat = 0.0) } }, label = { Text("Gram") })
         OutlinedTextField(value.calories.toString(), { updateNumber(it) { n -> value.copy(calories = n) } }, label = { Text("Kalori") })
         OutlinedTextField(value.protein.toString(), { updateNumber(it) { n -> value.copy(protein = n) } }, label = { Text("Protein") })
         OutlinedTextField(value.carbs.toString(), { updateNumber(it) { n -> value.copy(carbs = n) } }, label = { Text("Karbonhidrat") })
