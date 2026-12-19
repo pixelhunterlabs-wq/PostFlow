@@ -777,7 +777,7 @@ private fun CanonicalDiaryScreen(
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     val entries = state.entries.filter { it.dateText() == selectedDate.toString() }
     val total = entries.sumOf { it.calories }.toInt()
-    val meals = listOf("Kahvaltı", "Öğle", "Akşam", "Atıştırmalık", "Öğün")
+    val meals = listOf("Kahvaltı", "Kuşluk", "Öğle", "İkindi", "Akşam", "Gece Öğünü", "Atıştırmalık", "Öğün")
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -1722,7 +1722,7 @@ private fun CanonicalMealSelector(selected: String, onSelected: (String) -> Unit
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("Öğün", color = KaloriMuted, style = MaterialTheme.typography.labelMedium)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items(listOf("Kahvaltı", "Öğle", "Akşam", "Atıştırmalık", "Öğün")) { meal ->
+            items(listOf("Kahvaltı", "Kuşluk", "Öğle", "İkindi", "Akşam", "Gece Öğünü", "Atıştırmalık", "Öğün")) { meal ->
                 FilterChip(selected = selected == meal, onClick = { onSelected(meal) }, label = { Text(meal, style = MaterialTheme.typography.labelSmall) })
             }
         }
@@ -1855,6 +1855,9 @@ private fun canonicalNormalizeMeal(value: String): String {
         "kahvalt" in v -> "Kahvaltı"
         "öğle" in v || "ogle" in v -> "Öğle"
         "akşam" in v || "aksam" in v -> "Akşam"
+        "kuşluk" in v || "kusluk" in v -> "Kuşluk"
+        "ikindi" in v -> "İkindi"
+        "gece" in v -> "Gece Öğünü"
         "atıştır" in v || "atistir" in v -> "Atıştırmalık"
         else -> "Öğün"
     }
