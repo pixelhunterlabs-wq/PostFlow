@@ -51,6 +51,26 @@ class VoiceFoodParserTest {
         assertEquals(47.5, items[0].grams, 0.01)
     }
 
+    @Test fun separatesThreeFoodsWithoutPunctuation() {
+        val items = parseVoiceFoods("150 gram tavuk 2 yemek kaşığı pilav ve 1 bardak ayran")
+        assertEquals(3, items.size)
+        assertEquals("Tavuk göğsü, pişmiş", items[0].food.name)
+        assertEquals("Pirinç pilavı, pişmiş", items[1].food.name)
+        assertEquals("Ayran", items[2].food.name)
+        assertTrue(items[1].grams > 0)
+    }
+
+    @Test fun editedGramsRecalculateCaloriesAndNeverBecomeInfinity() {
+        val item = parseVoiceFoods("2 yemek kaşığı pilav").single()
+        val changed = scaleVoiceFood(item, 75.0)
+        assertEquals(75.0, changed.grams, 0.001)
+        assertEquals(changed.food.calories100g * .75, changed.calories, 0.001)
+        assertTrue(changed.calories.isFinite())
+        assertTrue(isValidVoiceFood(changed))
+        assertTrue(!isValidVoiceFood(changed.copy(calories = Double.POSITIVE_INFINITY)))
+        assertTrue(!isValidVoiceFood(changed.copy(grams = Double.NaN)))
+    }
+
     @Test fun scalesEditedVoiceResult() {
         val pilav = parseVoiceFoods("1 tabak pilav").single()
         val edited = scaleVoiceFood(pilav, 150.0)
