@@ -113,11 +113,29 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
                 }
             }
 
-            if (transcript.isNotBlank()) item {
+            item {
                 Card(colors = CardDefaults.cardColors(containerColor = KaloriSurfaceAlt)) {
-                    Column(Modifier.padding(14.dp)) {
-                        Text("Duyulan", color = KaloriMuted, style = MaterialTheme.typography.labelMedium)
-                        Text(transcript, fontWeight = FontWeight.Bold)
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Duyulan metin • düzenleyebilirsin", color = KaloriMuted, style = MaterialTheme.typography.labelMedium)
+                        OutlinedTextField(
+                            value = transcript,
+                            onValueChange = { transcript = it },
+                            label = { Text("Yemeklerini söyle veya yaz") },
+                            placeholder = { Text("Örnek: 2 yemek kaşığı pilav ve 1 bardak ayran") },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4
+                        )
+                        OutlinedButton(
+                            enabled = transcript.isNotBlank(),
+                            onClick = {
+                                parsed = parseVoiceFoods(transcript)
+                                status = if (parsed.isEmpty()) "Tanıdığım yiyecek bulunamadı. Yiyecek adını ve miktarını kontrol et." else "${parsed.size} yiyecek bulundu; kaydetmeden önce porsiyonları kontrol et."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Metni çözümle")
+                        }
                     }
                 }
             }
@@ -157,7 +175,7 @@ private fun VoiceLogScreen(vm: TrackerViewModel = viewModel()) {
                                     "voice"
                                 )
                             }
-                            status = "${parsed.size} kayıt günlüğe eklendi"
+                            status = "${parsed.size} kayıt gönderildi. Sonucu Günlük ekranından kontrol et."
                             parsed = emptyList()
                         },
                         modifier = Modifier.fillMaxWidth().height(52.dp),
