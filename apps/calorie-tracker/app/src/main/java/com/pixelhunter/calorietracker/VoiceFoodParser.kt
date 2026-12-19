@@ -141,7 +141,7 @@ fun parseVoiceFoods(transcript: String): List<ParsedVoiceFood> {
         val segmentNormalized = FoodCatalogSearch.normalize(segment)
         val preferred = foodNames.firstOrNull { food ->
             val name = FoodCatalogSearch.normalize(food.name)
-            name.length >= 4 && name !in ignored &&
+            name.length >= 3 && name !in ignored &&
                 Regex("(^|\\s)" + Regex.escape(name) + "(?=\\s|$)").containsMatchIn(segmentNormalized)
         }
         val alias = voiceAliases.keys.filter { segment.contains(it) }.maxByOrNull { it.length }
