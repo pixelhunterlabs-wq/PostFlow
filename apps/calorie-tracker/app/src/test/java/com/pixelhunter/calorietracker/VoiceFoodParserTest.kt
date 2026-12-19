@@ -29,6 +29,28 @@ class VoiceFoodParserTest {
         assertTrue(parseVoiceFoods("bir şeyler yedim").isEmpty())
     }
 
+    @Test fun recognizesNewCatalogFoodsAndHouseholdSpoons() {
+        val items = parseVoiceFoods("2 yemek kaşığı pırasa yemeği ve 1 bardak ayran")
+        assertEquals(2, items.size)
+        assertEquals("Pırasa yemeği", items[0].food.name)
+        assertTrue(items[0].grams > 0.0)
+        assertEquals("Ayran", items[1].food.name)
+        assertEquals(200.0, items[1].grams, 0.01)
+    }
+
+    @Test fun supportsTurkishSpokenNumbersAndDessertSpoon() {
+        val items = parseVoiceFoods("iki tatlı kaşığı bal")
+        assertEquals(1, items.size)
+        assertEquals("Bal", items[0].food.name)
+        assertEquals(28.4, items[0].grams, 0.01)
+    }
+
+    @Test fun supportsDecimalAmountsInGrams() {
+        val items = parseVoiceFoods("47,5 gram beyaz peynir")
+        assertEquals(1, items.size)
+        assertEquals(47.5, items[0].grams, 0.01)
+    }
+
     @Test fun scalesEditedVoiceResult() {
         val pilav = parseVoiceFoods("1 tabak pilav").single()
         val edited = scaleVoiceFood(pilav, 150.0)
